@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎤 Auto Voice Translation - Like a Phone Call</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 800px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .setup-panel {
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .setup-panel.hidden {
+            display: none;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .chat-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-height: 0;
+        }
+
+        .chat-area.hidden {
+            display: none;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 12px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease-out;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.own {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+        }
+
+        .message.other {
+            background: #f0f0f0;
+            color: #333;
+            align-self: flex-start;
+        }
+
+        .message.interim {
+            opacity: 0.6;
+            font-style: italic;
+            border: 2px dashed #667eea;
+            background: #e8eaf6;
+        }
+
+        .message .username {
+            font-weight: 700;
+            margin-bottom: 8px;
+            font-size: 13px;
+            opacity: 0.9;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .message .language-tag {
+            background: rgba(255, 255, 255, 0.3);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .message.other .language-tag {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .message .original-text {
+            font-size: 15px;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            border-left: 3px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .message.other .original-text {
+            background: rgba(0, 0, 0, 0.05);
+            border-left: 3px solid #667eea;
+        }
+
+        .message .original-label {
+            font-size: 10px;
+            font-weight: 600;
+            opacity: 0.7;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .message .text {
+            margin-bottom: 5px;
+            font-size: 17px;
+            font-weight: 500;
+            line-height: 1.4;
+        }
+
+        .message .translation {
+            font-size: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            background: rgba(255, 255, 255, 0.3);
+            border-left: 3px solid rgba(255, 255, 255, 0.6);
+        }
+
+        .message.other .translation {
+            background: rgba(102, 126, 234, 0.1);
+            border-left: 3px solid #667eea;
+        }
+
+        .message .translation-label {
+            font-size: 10px;
+            font-weight: 600;
+            opacity: 0.8;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .message .timestamp {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-top: 8px;
+            text-align: right;
+        }
+        }
+
+        .status-bar {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-top: 2px solid #e0e0e0;
+            text-align: center;
+        }
+
+        .status-bar.hidden {
+            display: none;
+        }
+
+        .mic-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .mic-icon {
+            font-size: 24px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+        }
+
+        .mic-icon.listening {
+            color: #4CAF50;
+        }
+
+        .mic-icon.stopped {
+            color: #999;
+        }
+
+        .typing-indicator {
+            padding: 10px;
+            background: #e8eaf6;
+            border-radius: 8px;
+            font-style: italic;
+            color: #667eea;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .system-message {
+            text-align: center;
+            padding: 10px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            color: #2e7d32;
+            font-size: 14px;
+        }
+
+        .error-message {
+            text-align: center;
+            padding: 10px;
+            background: #ffebee;
+            border-radius: 8px;
+            color: #c62828;
+            font-size: 14px;
+        }
+
+        /* Custom scrollbar */
+        .chat-area::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-area::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .chat-area::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+        }
+
+        .chat-area::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+
+        .controls {
+            padding: 20px;
+            background: white;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .controls.hidden {
+            display: none;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn-control {
+            flex: 1;
+            min-width: 150px;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-mute {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-mute:hover {
+            background: #f57c00;
+        }
+
+        .btn-mute.muted {
+            background: #f44336;
+        }
+
+        .btn-volume {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-volume:hover {
+            background: #1976D2;
+        }
+
+        .btn-volume.muted {
+            background: #9E9E9E;
+        }
+
+        .volume-slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .volume-slider-container label {
+            font-weight: 600;
+            color: #333;
+            min-width: 80px;
+        }
+
+        .volume-slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #2196F3;
+            cursor: pointer;
+        }
+
+        .volume-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #2196F3;
+            cursor: pointer;
+            border: none;
+        }
+
+        .volume-value {
+            min-width: 45px;
+            font-weight: 600;
+            color: #2196F3;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        .info-box h3 {
+            color: #1976D2;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .info-box p {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 Auto Voice Translation</h1>
+            <p>Just talk naturally - like a phone call!</p>
+        </div>
+
+        <!-- Setup Panel -->
+        <div class="setup-panel" id="setupPanel">
+            <div class="info-box">
+                <h3>📞 Real-Time Voice Translation Call</h3>
+                <p>
+                    <strong>🎤 I Speak:</strong> The language YOU will speak in<br>
+                    <strong>🔊 I Want to Hear:</strong> The language you want to HEAR others in<br><br>
+                    <strong>Example:</strong><br>
+                    - You: Speak English, Hear Hindi<br>
+                    - Other person: Speak Hindi, Hear English<br>
+                    - Result: Perfect two-way translation! ✨
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label for="username">Your Name:</label>
+                <input type="text" id="username" placeholder="Enter your name" value="User">
+            </div>
+
+            <div class="form-group">
+                <label for="speakLang">🎤 I Speak (Your Language):</label>
+                <select id="speakLang">
+                    <option value="en">English</option>
+                    <option value="hi" selected>Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh-CN">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="ar">Arabic</option>
+                    <option value="ru">Russian</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="it">Italian</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="convertLang">🔊 I Want to Hear (What Language):</label>
+                <select id="convertLang">
+                    <option value="en" selected>English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh-CN">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="ar">Arabic</option>
+                    <option value="ru">Russian</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="it">Italian</option>
+                </select>
+            </div>
+
+            <button class="btn btn-primary" onclick="startAutoChat()">
+                🎤 Start Auto Voice Chat
+            </button>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area hidden" id="chatArea"></div>
+
+        <!-- Status Bar -->
+        <div class="status-bar hidden" id="statusBar">
+            <div class="mic-status">
+                <span class="mic-icon listening" id="micIcon">🎤</span>
+                <span id="statusText">Listening automatically...</span>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls hidden" id="controls">
+            <!-- Volume Control -->
+            <div class="volume-slider-container">
+                <label>🔊 Volume:</label>
+                <input type="range" id="volumeSlider" class="volume-slider" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+                <span class="volume-value" id="volumeValue">100%</span>
+            </div>
+
+            <!-- Control Buttons -->
+            <div class="control-buttons">
+                <button class="btn-control btn-mute" id="btnMuteMic" onclick="toggleMicrophone()">
+                    🎤 Mute Mic
+                </button>
+                <button class="btn-control btn-volume" id="btnMuteVolume" onclick="toggleVolume()">
+                    🔊 Mute Sound
+                </button>
+                <button class="btn btn-danger" onclick="stopAutoChat()">
+                    ❌ Stop Voice Chat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let socket;
+        let recognition;
+        let username = 'User';
+        let speakLang = 'hi';
+        let convertLang = 'en';
+        let isRecognitionActive = false;
+        let restartTimeout;
+        let currentInterimElement = null;
+        let interimTimer = null;
+        let lastInterimText = '';
+        let finalTranscriptAccumulated = '';
+        let isMicMuted = false;
+        let isVolumeMuted = false;
+        let currentVolume = 1.0;
+
+        // Initialize Socket.IO connection
+        function initSocket() {
+            socket = io('http://localhost:5002');
+
+            socket.on('connect', () => {
+                console.log('✅ Connected to server');
+            });
+
+            socket.on('connection_response', (data) => {
+                console.log('Connection response:', data);
+            });
+
+            socket.on('joined_auto_chat', (data) => {
+                addSystemMessage(`${data.username} joined the chat`);
+            });
+
+            socket.on('user_left', (data) => {
+                addSystemMessage(`${data.username} left the chat`);
+            });
+
+            socket.on('auto_original_text', (data) => {
+                if (data.username !== username && data.is_final) {
+                    addMessage(data.username, data.text, null, data.timestamp, false, data.lang, null);
+                }
+            });
+
+            socket.on('auto_translated_text', (data) => {
+                console.log('📨 Received translation:', data);
+                console.log('   From:', data.username, 'My username:', username);
+                console.log('   Original:', data.original_text);
+                console.log('   Translated:', data.translated_text);
+                console.log('   Language:', data.translated_lang);
+                
+                if (data.username !== username) {
+                    updateMessageWithTranslation(
+                        data.username, 
+                        data.original_text, 
+                        data.translated_text, 
+                        data.timestamp,
+                        data.original_lang,
+                        data.translated_lang
+                    );
+                }
+            });
+
+            socket.on('auto_translated_audio', (data) => {
+                console.log('� Received audio event:', {
+                    from: data.username,
+                    myUsername: username,
+                    audioLength: data.audio_data ? data.audio_data.length : 0,
+                    text: data.text,
+                    lang: data.lang,
+                    isInterim: data.is_interim
+                });
+                
+                // ONLY PLAY AUDIO FROM OTHER USERS - not your own!
+                if (data.username !== username) {
+                    console.log('✅ Playing audio from other user:', data.username);
+                    console.log('   Text:', data.text);
+                    console.log('   Language:', data.lang);
+                    playAudio(data.audio_data);
+                } else {
+                    console.log('⏭️ Skipping own audio (username match)');
+                }
+            });
+
+            socket.on('auto_interim_update', (data) => {
+                if (data.username !== username) {
+                    showInterimText(data.username, data.text);
+                }
+            });
+
+            socket.on('user_typing_status', (data) => {
+                // Handle typing status if needed
+            });
+
+            socket.on('error', (data) => {
+                addErrorMessage(data.message);
+            });
+        }
+
+        // Initialize Web Speech API
+        function initSpeechRecognition() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('❌ Speech recognition not supported in this browser. Please use Chrome or Edge.');
+                return false;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            
+            recognition.continuous = true;  // Keep listening continuously
+            recognition.interimResults = true;  // Get interim results
+            recognition.lang = speakLang;
+
+            recognition.onstart = () => {
+                console.log('🎤 Voice recognition started');
+                isRecognitionActive = true;
+                updateMicStatus(true);
+            };
+
+            recognition.onend = () => {
+                console.log('🎤 Voice recognition ended');
+                isRecognitionActive = false;
+                updateMicStatus(false);
+                
+                // Auto-restart recognition after a short delay
+                if (document.getElementById('controls').classList.contains('hidden') === false) {
+                    console.log('🔄 Auto-restarting recognition...');
+                    restartTimeout = setTimeout(() => {
+                        try {
+                            recognition.start();
+                        } catch (e) {
+                            console.log('Recognition already started or error:', e);
+                        }
+                    }, 1000);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                console.error('❌ Recognition error:', event.error);
+                if (event.error === 'no-speech') {
+                    // Just restart, no error message
+                    console.log('No speech detected, continuing...');
+                } else if (event.error !== 'aborted') {
+                    addErrorMessage(`Voice recognition error: ${event.error}`);
+                }
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                // REAL-TIME INTERIM TRANSLATION (while speaking!)
+                if (interimTranscript.trim().length > 5) {
+                    showOwnInterimText(interimTranscript);
+                    
+                    // Debounce interim translation - only send if text changed
+                    if (interimTranscript !== lastInterimText) {
+                        lastInterimText = interimTranscript;
+                        
+                        // Clear previous timer
+                        if (interimTimer) {
+                            clearTimeout(interimTimer);
+                        }
+                        
+                        // Set new timer - translate after 400ms of no changes
+                        interimTimer = setTimeout(() => {
+                            console.log('🎤 Sending interim text for real-time translation:', interimTranscript);
+                            
+                            // Emit interim text for display to others
+                            socket.emit('auto_interim_text', {
+                                text: interimTranscript
+                            });
+                            
+                            // ALSO send for IMMEDIATE translation and audio!
+                            socket.emit('auto_voice_text', {
+                                text: interimTranscript,
+                                is_final: false,  // Mark as interim
+                                is_interim: true
+                            });
+                        }, 400);
+                    }
+                }
+
+                // Send final results with HIGH PRIORITY
+                if (finalTranscript.trim()) {
+                    // Clear any pending interim translation
+                    if (interimTimer) {
+                        clearTimeout(interimTimer);
+                        interimTimer = null;
+                    }
+                    
+                    lastInterimText = ''; // Reset interim tracker
+                    clearOwnInterimText();
+                    
+                    const timestamp = new Date().toLocaleTimeString('en-US', { 
+                        hour: '2-digit', 
+                        minute: '2-digit', 
+                        second: '2-digit' 
+                    });
+                    
+                    // Show your own message with language info
+                    addMessage(username, finalTranscript, null, timestamp, true, speakLang, null);
+                    
+                    // Send final text for translation
+                    console.log('✅ Sending FINAL text for translation:', finalTranscript);
+                    console.log('   My speak language:', speakLang);
+                    console.log('   I want to hear:', convertLang);
+                    socket.emit('auto_voice_text', {
+                        text: finalTranscript,
+                        is_final: true,
+                        is_interim: false
+                    });
+                }
+            };
+
+            return true;
+        }
+
+        // Start auto voice chat
+        function startAutoChat() {
+            username = document.getElementById('username').value.trim() || 'User';
+            speakLang = document.getElementById('speakLang').value;
+            convertLang = document.getElementById('convertLang').value;
+
+            // UNLOCK AUDIO - Required by browsers!
+            // Play a silent audio to unlock audio context
+            try {
+                const silentAudio = new Audio('data:audio/mp3;base64,//MkxAAHiAICWABElBeKPL/RANb2w+yiT1g/gTok//lP/W/l3h8QO/OCdCqCW2Cw//MkxAQHkAIWUAhEmAQXWUOFW2dxPu//9mr60ElY5sseQ+xxesmHKtZr7bsqqX2L');
+                silentAudio.play().then(() => {
+                    console.log('✅ Audio context unlocked!');
+                }).catch(e => {
+                    console.log('⚠️ Audio unlock failed (may be ok):', e);
+                });
+            } catch (e) {
+                console.log('⚠️ Silent audio error (may be ok):', e);
+            }
+
+            // Initialize socket
+            initSocket();
+
+            // Initialize speech recognition
+            if (!initSpeechRecognition()) {
+                return;
+            }
+
+            // Join the chat
+            socket.emit('join_auto_chat', {
+                username: username,
+                speak_lang: speakLang,
+                convert_lang: convertLang
+            });
+
+            // Update UI
+            document.getElementById('setupPanel').classList.add('hidden');
+            document.getElementById('chatArea').classList.remove('hidden');
+            document.getElementById('statusBar').classList.remove('hidden');
+            document.getElementById('controls').classList.remove('hidden');
+
+            // Start recognition
+            try {
+                recognition.start();
+                addSystemMessage('🎤 Auto voice chat started! Just start talking...');
+                addSystemMessage('🔊 Audio enabled - you will hear translations!');
+            } catch (e) {
+                console.error('Error starting recognition:', e);
+                addErrorMessage('Failed to start voice recognition');
+            }
+        }
+
+        // Stop auto voice chat
+        function stopAutoChat() {
+            if (recognition) {
+                clearTimeout(restartTimeout);
+                recognition.stop();
+                isRecognitionActive = false;
+            }
+
+            if (socket) {
+                socket.disconnect();
+            }
+
+            // Reset UI
+            document.getElementById('setupPanel').classList.remove('hidden');
+            document.getElementById('chatArea').classList.add('hidden');
+            document.getElementById('statusBar').classList.add('hidden');
+            document.getElementById('controls').classList.add('hidden');
+            document.getElementById('chatArea').innerHTML = '';
+            
+            // Reset controls
+            isMicMuted = false;
+            isVolumeMuted = false;
+        }
+
+        // Toggle microphone mute
+        function toggleMicrophone() {
+            isMicMuted = !isMicMuted;
+            const btn = document.getElementById('btnMuteMic');
+            
+            if (isMicMuted) {
+                // Stop recognition
+                if (recognition && isRecognitionActive) {
+                    recognition.stop();
+                    isRecognitionActive = false;
+                }
+                btn.textContent = '🎤 Unmute Mic';
+                btn.classList.add('muted');
+                addSystemMessage('🔇 Microphone muted');
+                console.log('🔇 Microphone MUTED');
+            } else {
+                // Resume recognition
+                btn.textContent = '🎤 Mute Mic';
+                btn.classList.remove('muted');
+                addSystemMessage('🎤 Microphone unmuted');
+                console.log('🎤 Microphone UNMUTED');
+                
+                // Restart recognition
+                if (recognition) {
+                    try {
+                        recognition.start();
+                        isRecognitionActive = true;
+                    } catch (e) {
+                        console.error('Error restarting recognition:', e);
+                    }
+                }
+            }
+        }
+
+        // Toggle volume mute
+        function toggleVolume() {
+            isVolumeMuted = !isVolumeMuted;
+            const btn = document.getElementById('btnMuteVolume');
+            
+            if (isVolumeMuted) {
+                btn.textContent = '🔊 Unmute Sound';
+                btn.classList.add('muted');
+                addSystemMessage('🔇 Audio output muted');
+                console.log('🔇 Audio output MUTED');
+            } else {
+                btn.textContent = '🔊 Mute Sound';
+                btn.classList.remove('muted');
+                addSystemMessage('🔊 Audio output unmuted');
+                console.log('🔊 Audio output UNMUTED');
+            }
+        }
+
+        // Update volume
+        function updateVolume(value) {
+            currentVolume = value / 100;
+            document.getElementById('volumeValue').textContent = value + '%';
+            console.log('🔊 Volume set to:', value + '%');
+        }
+
+        // Update mic status
+        function updateMicStatus(isListening) {
+            const micIcon = document.getElementById('micIcon');
+            const statusText = document.getElementById('statusText');
+            
+            if (isListening) {
+                micIcon.classList.add('listening');
+                micIcon.classList.remove('stopped');
+                statusText.textContent = 'Listening automatically...';
+            } else {
+                micIcon.classList.remove('listening');
+                micIcon.classList.add('stopped');
+                statusText.textContent = 'Restarting...';
+            }
+        }
+
+        // Add message to chat with language info
+        function addMessage(user, text, translation, timestamp, isOwn, originalLang, translatedLang) {
+            const chatArea = document.getElementById('chatArea');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isOwn ? 'own' : 'other'}`;
+            messageDiv.dataset.username = user;
+            messageDiv.dataset.text = text;
+
+            const langNames = {
+                'en': 'English', 'hi': 'Hindi', 'es': 'Spanish', 'fr': 'French',
+                'de': 'German', 'zh-CN': 'Chinese', 'ja': 'Japanese', 'ko': 'Korean',
+                'ar': 'Arabic', 'ru': 'Russian', 'pt': 'Portuguese', 'it': 'Italian'
+            };
+
+            let html = `
+                <div class="username">
+                    ${user}
+                    ${originalLang ? `<span class="language-tag">${langNames[originalLang] || originalLang}</span>` : ''}
+                </div>
+            `;
+
+            // Show original text with label
+            if (originalLang && !isOwn) {
+                html += `
+                    <div class="original-text">
+                        <div class="original-label">🗣️ Original (${langNames[originalLang] || originalLang}):</div>
+                        <div>${text}</div>
+                    </div>
+                `;
+            } else {
+                html += `<div class="text">${text}</div>`;
+            }
+
+            // Show translation with label
+            if (translation && translatedLang) {
+                html += `
+                    <div class="translation">
+                        <div class="translation-label">🔊 You Hear (${langNames[translatedLang] || translatedLang}):</div>
+                        <div>${translation}</div>
+                    </div>
+                `;
+            } else if (translation) {
+                html += `<div class="translation">📝 ${translation}</div>`;
+            }
+
+            html += `<div class="timestamp">${timestamp}</div>`;
+
+            messageDiv.innerHTML = html;
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // Update message with translation
+        function updateMessageWithTranslation(user, originalText, translation, timestamp, originalLang, translatedLang) {
+            const chatArea = document.getElementById('chatArea');
+            const messages = chatArea.querySelectorAll('.message');
+            
+            const langNames = {
+                'en': 'English', 'hi': 'Hindi', 'es': 'Spanish', 'fr': 'French',
+                'de': 'German', 'zh-CN': 'Chinese', 'ja': 'Japanese', 'ko': 'Korean',
+                'ar': 'Arabic', 'ru': 'Russian', 'pt': 'Portuguese', 'it': 'Italian'
+            };
+            
+            for (let message of messages) {
+                if (message.dataset.username === user && message.dataset.text === originalText) {
+                    // Check if translation already exists
+                    if (message.querySelector('.translation')) {
+                        return; // Already has translation
+                    }
+                    
+                    const translationDiv = document.createElement('div');
+                    translationDiv.className = 'translation';
+                    translationDiv.innerHTML = `
+                        <div class="translation-label">🔊 You Hear (${langNames[translatedLang] || translatedLang}):</div>
+                        <div>${translation}</div>
+                    `;
+                    message.insertBefore(translationDiv, message.querySelector('.timestamp'));
+                    break;
+                }
+            }
+        }
+
+        // Show interim text (from others)
+        function showInterimText(user, text) {
+            const chatArea = document.getElementById('chatArea');
+            let interimDiv = chatArea.querySelector(`.interim[data-username="${user}"]`);
+            
+            if (!interimDiv) {
+                interimDiv = document.createElement('div');
+                interimDiv.className = 'message interim other';
+                interimDiv.dataset.username = user;
+                chatArea.appendChild(interimDiv);
+            }
+
+            interimDiv.innerHTML = `
+                <div class="username">${user}</div>
+                <div class="text">${text}</div>
+            `;
+
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // Show own interim text
+        function showOwnInterimText(text) {
+            const chatArea = document.getElementById('chatArea');
+            
+            if (!currentInterimElement) {
+                currentInterimElement = document.createElement('div');
+                currentInterimElement.className = 'message interim own';
+                chatArea.appendChild(currentInterimElement);
+            }
+
+            currentInterimElement.innerHTML = `
+                <div class="username">${username}</div>
+                <div class="text">${text}</div>
+            `;
+
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // Clear own interim text
+        function clearOwnInterimText() {
+            if (currentInterimElement) {
+                currentInterimElement.remove();
+                currentInterimElement = null;
+            }
+        }
+
+        // Add system message
+        function addSystemMessage(text) {
+            const chatArea = document.getElementById('chatArea');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'system-message';
+            messageDiv.textContent = text;
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // Add error message
+        function addErrorMessage(text) {
+            const chatArea = document.getElementById('chatArea');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'error-message';
+            messageDiv.textContent = text;
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // Play audio
+        function playAudio(base64Data) {
+            try {
+                console.log('🔊 playAudio called with data length:', base64Data ? base64Data.length : 0);
+                console.log('🔊 Volume muted:', isVolumeMuted, 'Current volume:', currentVolume);
+                
+                // CHECK IF VOLUME IS MUTED
+                if (isVolumeMuted) {
+                    console.log('🔇 Audio blocked - volume is muted');
+                    return;
+                }
+                
+                if (!base64Data) {
+                    console.error('❌ No audio data provided!');
+                    return;
+                }
+                
+                const audio = new Audio(`data:audio/mp3;base64,${base64Data}`);
+                
+                // Set volume based on slider
+                audio.volume = currentVolume;
+                console.log('🔊 Setting audio volume to:', currentVolume);
+                
+                // Add event listeners for debugging
+                audio.onloadeddata = () => {
+                    console.log('✅ Audio loaded successfully, duration:', audio.duration);
+                };
+                
+                audio.onloadedmetadata = () => {
+                    console.log('✅ Audio metadata loaded');
+                };
+                
+                audio.oncanplay = () => {
+                    console.log('✅ Audio can play');
+                };
+                
+                audio.onplay = () => {
+                    console.log('▶️ Audio started playing');
+                };
+                
+                audio.onplaying = () => {
+                    console.log('▶️ Audio is now playing');
+                };
+                
+                audio.onended = () => {
+                    console.log('✅ Audio playback completed');
+                };
+                
+                audio.onerror = (e) => {
+                    console.error('❌ Audio error:', e);
+                    console.error('Error details:', {
+                        error: audio.error,
+                        code: audio.error ? audio.error.code : 'unknown',
+                        message: audio.error ? audio.error.message : 'unknown'
+                    });
+                    addErrorMessage('Audio playback failed. Error code: ' + (audio.error ? audio.error.code : 'unknown'));
+                };
+                
+                // Try to play with error handling
+                const playPromise = audio.play();
+                
+                if (playPromise !== undefined) {
+                    playPromise
+                        .then(() => {
+                            console.log('✅ Audio play promise resolved - playing!');
+                        })
+                        .catch(e => {
+                            console.error('❌ Audio playback error:', e);
+                            console.error('Error name:', e.name);
+                            console.error('Error message:', e.message);
+                            
+                            // Try to provide helpful error message
+                            if (e.name === 'NotAllowedError') {
+                                addErrorMessage('Audio blocked by browser. Please click anywhere on the page to enable audio.');
+                            } else {
+                                addErrorMessage('Could not play audio: ' + e.message);
+                            }
+                        });
+                }
+            } catch (error) {
+                console.error('❌ Audio creation error:', error);
+                addErrorMessage('Failed to create audio: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

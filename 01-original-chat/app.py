@@ -1,6 +1,9 @@
 """
-Real-Time Voice Translation Chat Server
-WebSocket server that handles multiple clients with voice translation
+Original Chat App - Text & Voice Messages with History
+Multi-user chat with voice translation support
+
+Port: 5000
+URL: http://localhost:5000
 """
 
 from flask import Flask, render_template, request, jsonify
@@ -149,10 +152,15 @@ def handle_typing(data):
     }, room='global', broadcast=True, include_self=False)
 
 if __name__ == '__main__':
+    print("\n" + "=" * 60)
+    print("📱 ORIGINAL CHAT APP - Text & Voice Messages")
     print("=" * 60)
-    print("🌐 REAL-TIME VOICE TRANSLATION CHAT SERVER".center(60))
+    print("📍 Server: http://localhost:5000")
+    print("💬 Features:")
+    print("   - Text chat with voice input option")
+    print("   - Click voice button to speak")
+    print("   - Full chat history")
+    print("   - Multi-user support")
     print("=" * 60)
-    print("\n🚀 Server starting on http://localhost:5000")
-    print("💡 Open this URL in multiple browsers to test chat\n")
-    print("=" * 60)
+    print("🚀 Server starting...\n")
     socketio.run(app, debug=True, host='0.0.0.0', port=5000, allow_unsafe_werkzeug=True)

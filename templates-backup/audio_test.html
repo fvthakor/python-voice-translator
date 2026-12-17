@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔊 Audio Test - Translation Voice Check</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 600px;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .test-section {
+            margin: 30px 0;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-left: 4px solid #667eea;
+        }
+
+        .test-section h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin: 20px 0;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 10px 0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(56, 239, 125, 0.4);
+        }
+
+        .result {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .result.success {
+            background: #e8f5e9;
+            border: 2px solid #4caf50;
+            color: #2e7d32;
+            display: block;
+        }
+
+        .result.error {
+            background: #ffebee;
+            border: 2px solid #f44336;
+            color: #c62828;
+            display: block;
+        }
+
+        .result.info {
+            background: #e3f2fd;
+            border: 2px solid #2196f3;
+            color: #1565c0;
+            display: block;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        .status.listening {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status.processing {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .status.playing {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+
+        .audio-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .volume-control input[type="range"] {
+            width: 150px;
+        }
+
+        .translation-display {
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .translation-display.show {
+            display: block;
+        }
+
+        .translation-display .original {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .translation-display .original h3,
+        .translation-display .translated h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .translation-display .original p,
+        .translation-display .translated p {
+            font-size: 18px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .info-box {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+
+        .info-box h3 {
+            color: #e65100;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .info-box ul {
+            margin-left: 20px;
+            color: #555;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.05);
+                opacity: 0.8;
+            }
+        }
+
+        .pulse {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔊 Audio Test</h1>
+            <p>Test translation audio playback</p>
+        </div>
+
+        <!-- Test 1: Direct Audio Test -->
+        <div class="test-section">
+            <h2>🎵 Test 1: Direct Audio</h2>
+            <p style="color: #666; margin-bottom: 15px;">Click to play a test audio</p>
+            <button class="btn btn-primary" onclick="playTestAudio()">
+                🔊 Play Test Audio
+            </button>
+            <div id="test1Result" class="result"></div>
+        </div>
+
+        <!-- Test 2: Text-to-Speech Test -->
+        <div class="test-section">
+            <h2>🗣️ Test 2: Text-to-Speech</h2>
+            <div class="form-group">
+                <label for="testText">Enter Text:</label>
+                <input type="text" id="testText" placeholder="Enter text to convert to speech" value="Hello, this is a test">
+            </div>
+            <div class="form-group">
+                <label for="testLang">Language:</label>
+                <select id="testLang">
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh-CN">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="testTextToSpeech()">
+                🎤 Generate & Play Audio
+            </button>
+            <div id="test2Result" class="result"></div>
+        </div>
+
+        <!-- Test 3: Translation with Audio -->
+        <div class="test-section">
+            <h2>🌐 Test 3: Translation + Audio</h2>
+            <div class="form-group">
+                <label for="translateText">Text to Translate:</label>
+                <input type="text" id="translateText" placeholder="Enter text in source language" value="नमस्ते, मैं आपकी मदद कैसे कर सकता हूं?">
+            </div>
+            <div class="form-group">
+                <label for="sourceLang">From:</label>
+                <select id="sourceLang">
+                    <option value="en">English</option>
+                    <option value="hi" selected>Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="targetLang">To:</label>
+                <select id="targetLang">
+                    <option value="en" selected>English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="testTranslation()" id="translateBtn">
+                🌍 Translate & Play Audio
+            </button>
+            
+            <div class="translation-display" id="translationDisplay">
+                <div class="original">
+                    <h3>Original:</h3>
+                    <p id="originalText"></p>
+                </div>
+                <div class="translated">
+                    <h3>Translation:</h3>
+                    <p id="translatedText"></p>
+                </div>
+            </div>
+            
+            <div id="test3Result" class="result"></div>
+        </div>
+
+        <!-- Audio Controls -->
+        <div class="test-section">
+            <h2>🎚️ Audio Controls</h2>
+            <div class="audio-controls">
+                <div class="volume-control">
+                    <span>🔉 Volume:</span>
+                    <input type="range" id="volumeControl" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+                    <span id="volumeValue">100%</span>
+                </div>
+            </div>
+            <button class="btn btn-success" onclick="stopAllAudio()">
+                ⏹️ Stop All Audio
+            </button>
+        </div>
+
+        <!-- Instructions -->
+        <div class="info-box">
+            <h3>💡 How to use:</h3>
+            <ul>
+                <li><strong>Test 1:</strong> Simple audio playback test</li>
+                <li><strong>Test 2:</strong> Convert text to speech</li>
+                <li><strong>Test 3:</strong> Full translation with audio</li>
+                <li>Make sure your speakers/headphones are on</li>
+                <li>Check browser audio permissions</li>
+                <li>Increase volume if needed</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script>
+        let currentAudio = null;
+        let socket = null;
+
+        // Initialize Socket.IO
+        function initSocket() {
+            if (!socket) {
+                socket = io('http://localhost:5002');
+                
+                socket.on('connect', () => {
+                    console.log('✅ Connected to server');
+                });
+
+                socket.on('test_audio_response', (data) => {
+                    if (data.audio_data) {
+                        playBase64Audio(data.audio_data, 'test2Result', 'Text-to-speech audio generated successfully!');
+                    }
+                });
+
+                socket.on('translation_audio_response', (data) => {
+                    if (data.translated_text) {
+                        document.getElementById('originalText').textContent = data.original_text;
+                        document.getElementById('translatedText').textContent = data.translated_text;
+                        document.getElementById('translationDisplay').classList.add('show');
+                    }
+                    
+                    if (data.audio_data) {
+                        playBase64Audio(data.audio_data, 'test3Result', 'Translation audio playing!');
+                    }
+                });
+
+                socket.on('error', (data) => {
+                    showResult('test3Result', data.message, 'error');
+                });
+            }
+        }
+
+        // Test 1: Play simple test audio using Web Audio API
+        function playTestAudio() {
+            showResult('test1Result', 'Generating test audio...', 'info');
+            
+            // Create audio context
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            // Configure
+            oscillator.frequency.value = 440; // A4 note
+            oscillator.type = 'sine';
+            
+            // Volume
+            const volume = document.getElementById('volumeControl').value / 100;
+            gainNode.gain.value = volume;
+            
+            // Play
+            oscillator.start();
+            showResult('test1Result', '🔊 Playing test tone (440 Hz)...', 'success');
+            
+            // Stop after 1 second
+            setTimeout(() => {
+                oscillator.stop();
+                showResult('test1Result', '✅ Test audio completed! Did you hear it?', 'success');
+            }, 1000);
+        }
+
+        // Test 2: Text-to-Speech
+        function testTextToSpeech() {
+            const text = document.getElementById('testText').value.trim();
+            const lang = document.getElementById('testLang').value;
+            
+            if (!text) {
+                showResult('test2Result', 'Please enter some text!', 'error');
+                return;
+            }
+
+            showResult('test2Result', 'Generating speech audio...', 'info');
+            initSocket();
+            
+            socket.emit('generate_test_audio', {
+                text: text,
+                lang: lang
+            });
+        }
+
+        // Test 3: Translation with Audio
+        function testTranslation() {
+            const text = document.getElementById('translateText').value.trim();
+            const sourceLang = document.getElementById('sourceLang').value;
+            const targetLang = document.getElementById('targetLang').value;
+            
+            if (!text) {
+                showResult('test3Result', 'Please enter text to translate!', 'error');
+                return;
+            }
+
+            showResult('test3Result', 'Translating and generating audio...', 'info');
+            document.getElementById('translateBtn').disabled = true;
+            initSocket();
+            
+            socket.emit('translate_with_audio', {
+                text: text,
+                source_lang: sourceLang,
+                target_lang: targetLang
+            });
+
+            setTimeout(() => {
+                document.getElementById('translateBtn').disabled = false;
+            }, 2000);
+        }
+
+        // Play base64 audio
+        function playBase64Audio(base64Data, resultId, successMessage) {
+            try {
+                // Stop current audio if playing
+                if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio = null;
+                }
+
+                // Create new audio
+                currentAudio = new Audio(`data:audio/mp3;base64,${base64Data}`);
+                
+                // Set volume
+                const volume = document.getElementById('volumeControl').value / 100;
+                currentAudio.volume = volume;
+                
+                // Event listeners
+                currentAudio.onplay = () => {
+                    showResult(resultId, '🔊 ' + successMessage, 'success');
+                };
+                
+                currentAudio.onended = () => {
+                    showResult(resultId, '✅ Audio playback completed!', 'success');
+                    currentAudio = null;
+                };
+                
+                currentAudio.onerror = (e) => {
+                    showResult(resultId, '❌ Audio playback failed: ' + e.message, 'error');
+                    currentAudio = null;
+                };
+                
+                // Play
+                currentAudio.play().catch(err => {
+                    showResult(resultId, '❌ Failed to play audio: ' + err.message, 'error');
+                    console.error('Playback error:', err);
+                });
+                
+            } catch (error) {
+                showResult(resultId, '❌ Error: ' + error.message, 'error');
+                console.error('Audio error:', error);
+            }
+        }
+
+        // Update volume
+        function updateVolume(value) {
+            document.getElementById('volumeValue').textContent = value + '%';
+            if (currentAudio) {
+                currentAudio.volume = value / 100;
+            }
+        }
+
+        // Stop all audio
+        function stopAllAudio() {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+            document.querySelectorAll('.result').forEach(el => {
+                if (el.textContent.includes('playing') || el.textContent.includes('Playing')) {
+                    showResult(el.id, 'Audio stopped', 'info');
+                }
+            });
+        }
+
+        // Show result message
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            console.log('🔊 Audio Test Page Loaded');
+        });
+    </script>
+</body>
+</html>
