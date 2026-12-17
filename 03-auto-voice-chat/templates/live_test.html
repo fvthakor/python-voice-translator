@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔊 Live Voice Test - Speak & Hear Translation</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 600px;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+
+        .info-box h3 {
+            color: #1976D2;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .info-box p {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 5px 0;
+        }
+
+        .form-group {
+            margin: 20px 0;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 10px 0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .test-area {
+            display: none;
+            margin: 30px 0;
+        }
+
+        .test-area.active {
+            display: block;
+        }
+
+        .mic-button {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 30px auto;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .mic-button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.4);
+        }
+
+        .mic-button.listening {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .mic-button .icon {
+            font-size: 80px;
+            color: white;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 10px 30px rgba(17, 153, 142, 0.3);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 15px 40px rgba(17, 153, 142, 0.5);
+            }
+        }
+
+        .status-text {
+            text-align: center;
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin: 20px 0;
+            min-height: 30px;
+        }
+
+        .status-text.listening {
+            color: #11998e;
+        }
+
+        .status-text.translating {
+            color: #667eea;
+        }
+
+        .status-text.playing {
+            color: #f5576c;
+        }
+
+        .transcript-box {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            min-height: 100px;
+        }
+
+        .transcript-box h4 {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .transcript-box p {
+            color: #333;
+            font-size: 18px;
+            line-height: 1.6;
+        }
+
+        .transcript-box.empty p {
+            color: #999;
+            font-style: italic;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .volume-control input[type="range"] {
+            width: 200px;
+        }
+
+        .setup-panel {
+            display: block;
+        }
+
+        .setup-panel.hidden {
+            display: none;
+        }
+
+        .success {
+            color: #4CAF50;
+        }
+
+        .error {
+            color: #f44336;
+        }
+
+        .log {
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 12px;
+            font-family: monospace;
+        }
+
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+        }
+
+        .log-entry.info {
+            color: #2196F3;
+        }
+
+        .log-entry.success {
+            color: #4CAF50;
+        }
+
+        .log-entry.error {
+            color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔊 Live Voice Test</h1>
+            <p>Real-time translation - hear audio as you speak!</p>
+        </div>
+
+        <!-- Setup Panel -->
+        <div class="setup-panel" id="setupPanel">
+            <div class="info-box">
+                <h3>📢 How it works (ULTRA REAL-TIME):</h3>
+                <p><strong>1.</strong> Select your languages</p>
+                <p><strong>2.</strong> Click "Start Test"</p>
+                <p><strong>3.</strong> Recognition starts AUTOMATICALLY!</p>
+                <p><strong>4.</strong> Just speak naturally - no buttons!</p>
+                <p><strong>5.</strong> Hear translation WHILE SPEAKING!</p>
+                <p><strong>6.</strong> No waiting for sentence to end!</p>
+                <p><strong>Note:</strong> Translates even partial words!</p>
+            </div>
+
+            <div class="form-group">
+                <label for="speakLang">I Speak:</label>
+                <select id="speakLang">
+                    <option value="en">English</option>
+                    <option value="hi" selected>Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh-CN">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="ar">Arabic</option>
+                    <option value="ru">Russian</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="it">Italian</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="hearLang">I Want to Hear:</label>
+                <select id="hearLang">
+                    <option value="en" selected>English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh-CN">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="ar">Arabic</option>
+                    <option value="ru">Russian</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="it">Italian</option>
+                </select>
+            </div>
+
+            <button class="btn btn-primary" onclick="startTest()">
+                🎤 Start Real-Time Test
+            </button>
+        </div>
+
+        <!-- Test Area -->
+        <div class="test-area" id="testArea">
+            <p class="status-text" id="statusText">Starting continuous recognition...</p>
+
+            <button class="mic-button" id="micButton" onclick="toggleRecording()" title="Click to pause/resume">
+                <span class="icon">🎤</span>
+            </button>
+            
+            <p style="text-align: center; color: #666; font-size: 14px; margin: -10px 0 20px 0;">
+                Click mic to pause/resume
+            </p>
+
+            <div class="transcript-box empty">
+                <h4>What you said:</h4>
+                <p id="originalText">Your speech will appear here...</p>
+            </div>
+
+            <div class="transcript-box empty">
+                <h4>Translation:</h4>
+                <p id="translatedText">Translation will appear here...</p>
+            </div>
+
+            <div class="volume-control">
+                <span>🔉 Volume:</span>
+                <input type="range" id="volumeControl" min="0" max="100" value="100" oninput="updateVolume(this.value)">
+                <span id="volumeValue">100%</span>
+            </div>
+
+            <div class="log" id="log"></div>
+
+            <button class="btn btn-danger" onclick="stopTest()">
+                ❌ Stop Test
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let socket;
+        let recognition;
+        let speakLang = 'hi';
+        let hearLang = 'en';
+        let isRecording = false;
+        let currentAudio = null;
+        let isTestActive = false;
+        let finalTranscriptAccumulated = '';
+        let interimTimer = null;
+        let lastInterimText = '';
+
+        // Initialize Socket.IO
+        function initSocket() {
+            socket = io('http://localhost:5002');
+
+            socket.on('connect', () => {
+                addLog('Connected to server', 'success');
+            });
+
+            socket.on('test_translation_audio', (data) => {
+                addLog('Received translation audio', 'success');
+                
+                // Show translation
+                document.getElementById('translatedText').textContent = data.translated_text;
+                document.getElementById('translatedText').parentElement.classList.remove('empty');
+                
+                // Play audio IMMEDIATELY
+                if (data.audio_data) {
+                    playAudio(data.audio_data);
+                }
+            });
+
+            socket.on('error', (data) => {
+                addLog('Error: ' + data.message, 'error');
+                updateStatus('Error: ' + data.message, 'error');
+            });
+        }
+
+        // Initialize Web Speech API for CONTINUOUS recognition
+        function initSpeechRecognition() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('❌ Speech recognition not supported. Please use Chrome or Edge.');
+                return false;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            
+            // CONTINUOUS MODE - keeps listening!
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = speakLang;
+
+            recognition.onstart = () => {
+                addLog('🎤 Continuous listening started', 'info');
+                updateStatus('🎤 Listening continuously... Speak naturally!', 'listening');
+                document.getElementById('micButton').classList.add('listening');
+                isRecording = true;
+            };
+
+            recognition.onend = () => {
+                addLog('Recognition ended', 'info');
+                
+                // AUTO-RESTART if test is still active!
+                if (isTestActive && isRecording) {
+                    addLog('🔄 Auto-restarting recognition...', 'info');
+                    setTimeout(() => {
+                        try {
+                            recognition.start();
+                        } catch (e) {
+                            addLog('Restart error: ' + e, 'error');
+                        }
+                    }, 100);
+                } else {
+                    document.getElementById('micButton').classList.remove('listening');
+                    isRecording = false;
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error === 'no-speech') {
+                    addLog('No speech detected, still listening...', 'info');
+                    return; // Don't treat no-speech as error
+                }
+                
+                if (event.error === 'aborted') {
+                    addLog('Recognition aborted', 'info');
+                    return;
+                }
+                
+                addLog('Recognition error: ' + event.error, 'error');
+                
+                // Auto-restart on errors if test active
+                if (isTestActive && event.error !== 'not-allowed') {
+                    setTimeout(() => {
+                        try {
+                            recognition.start();
+                        } catch (e) {
+                            addLog('Restart after error failed: ' + e, 'error');
+                        }
+                    }, 1000);
+                }
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                // ULTRA REAL-TIME: Translate interim text too (even while speaking!)
+                if (interimTranscript.trim().length > 5) {  // At least 5 chars to avoid noise
+                    document.getElementById('originalText').textContent = 
+                        finalTranscriptAccumulated + interimTranscript + ' (speaking...)';
+                    document.getElementById('originalText').parentElement.classList.remove('empty');
+                    
+                    // Debounce interim translation - only send if text changed and after 300ms pause
+                    if (interimTranscript !== lastInterimText) {
+                        lastInterimText = interimTranscript;
+                        
+                        // Clear previous timer
+                        if (interimTimer) {
+                            clearTimeout(interimTimer);
+                        }
+                        
+                        // Set new timer - translate after 300ms of no changes
+                        interimTimer = setTimeout(() => {
+                            addLog('🎤 Interim: ' + interimTranscript, 'info');
+                            updateStatus('🌍 Translating while you speak...', 'translating');
+                            socket.emit('test_voice_translation', {
+                                text: interimTranscript,
+                                source_lang: speakLang,
+                                target_lang: hearLang,
+                                is_interim: true
+                            });
+                        }, 300);
+                    }
+                }
+
+                // Also handle final text - HIGHEST PRIORITY
+                if (finalTranscript.trim()) {
+                    // Clear any pending interim translation
+                    if (interimTimer) {
+                        clearTimeout(interimTimer);
+                        interimTimer = null;
+                    }
+                    
+                    finalTranscriptAccumulated += finalTranscript + ' ';
+                    lastInterimText = ''; // Reset interim tracker
+                    
+                    addLog('✅ Final text: ' + finalTranscript, 'success');
+                    
+                    // Show finalized text
+                    document.getElementById('originalText').textContent = finalTranscriptAccumulated;
+                    document.getElementById('originalText').parentElement.classList.remove('empty');
+                    
+                    // Send final text for translation IMMEDIATELY
+                    updateStatus('🌍 Translating final segment...', 'translating');
+                    socket.emit('test_voice_translation', {
+                        text: finalTranscript,
+                        source_lang: speakLang,
+                        target_lang: hearLang,
+                        is_interim: false
+                    });
+                }
+            };
+
+            return true;
+        }
+
+        // Start test
+        function startTest() {
+            speakLang = document.getElementById('speakLang').value;
+            hearLang = document.getElementById('hearLang').value;
+
+            initSocket();
+
+            if (!initSpeechRecognition()) {
+                return;
+            }
+
+            document.getElementById('setupPanel').classList.add('hidden');
+            document.getElementById('testArea').classList.add('active');
+            
+            isTestActive = true;
+            finalTranscriptAccumulated = '';
+            
+            addLog('✅ Real-time test started - Speak: ' + speakLang + ', Hear: ' + hearLang, 'info');
+            
+            // AUTO-START recognition immediately!
+            try {
+                recognition.start();
+                addLog('🎤 Auto-starting continuous recognition...', 'info');
+            } catch (e) {
+                addLog('Error starting recognition: ' + e, 'error');
+            }
+        }
+
+        // Stop test
+        function stopTest() {
+            isTestActive = false;
+            isRecording = false;
+            
+            if (recognition) {
+                recognition.stop();
+            }
+            if (socket) {
+                socket.disconnect();
+            }
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+
+            document.getElementById('setupPanel').classList.remove('hidden');
+            document.getElementById('testArea').classList.remove('active');
+            document.getElementById('originalText').textContent = 'Your speech will appear here...';
+            document.getElementById('translatedText').textContent = 'Translation will appear here...';
+            document.getElementById('originalText').parentElement.classList.add('empty');
+            document.getElementById('translatedText').parentElement.classList.add('empty');
+            document.getElementById('log').innerHTML = '';
+            document.getElementById('micButton').classList.remove('listening');
+            finalTranscriptAccumulated = '';
+            updateStatus('Test stopped', '');
+        }
+
+        // Toggle recording (for manual control if needed)
+        function toggleRecording() {
+            if (isRecording) {
+                // Pause recognition temporarily
+                isTestActive = false;
+                recognition.stop();
+                updateStatus('⏸️ Paused - Click to resume', '');
+                addLog('⏸️ Recognition paused', 'info');
+            } else {
+                // Resume recognition
+                isTestActive = true;
+                try {
+                    recognition.start();
+                    addLog('▶️ Recognition resumed', 'info');
+                } catch (e) {
+                    addLog('Error resuming: ' + e, 'error');
+                }
+            }
+        }
+
+        // Play audio
+        function playAudio(base64Data) {
+            try {
+                // Don't interrupt current audio, let them overlap for smoother experience
+                // Or stop current for cleaner translation
+                if (currentAudio) {
+                    currentAudio.pause();
+                }
+
+                currentAudio = new Audio(`data:audio/mp3;base64,${base64Data}`);
+                
+                const volume = document.getElementById('volumeControl').value / 100;
+                currentAudio.volume = volume;
+
+                currentAudio.onplay = () => {
+                    addLog('🔊 Audio playing', 'success');
+                    updateStatus('🔊 Playing translation...', 'playing');
+                };
+
+                currentAudio.onended = () => {
+                    addLog('Audio finished', 'success');
+                    updateStatus('🎤 Listening... keep talking!', 'listening');
+                    currentAudio = null;
+                };
+
+                currentAudio.onerror = (e) => {
+                    addLog('Audio error: ' + e, 'error');
+                    currentAudio = null;
+                };
+
+                currentAudio.play().catch(err => {
+                    addLog('Play error: ' + err.message, 'error');
+                });
+
+            } catch (error) {
+                addLog('Audio creation error: ' + error, 'error');
+            }
+        }
+
+        // Update status
+        function updateStatus(text, className) {
+            const statusElement = document.getElementById('statusText');
+            statusElement.textContent = text;
+            statusElement.className = 'status-text ' + className;
+        }
+
+        // Update volume
+        function updateVolume(value) {
+            document.getElementById('volumeValue').textContent = value + '%';
+            if (currentAudio) {
+                currentAudio.volume = value / 100;
+            }
+        }
+
+        // Add log entry
+        function addLog(message, type) {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry ' + type;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+    </script>
+</body>
+</html>
